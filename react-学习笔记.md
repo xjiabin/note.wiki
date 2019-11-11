@@ -20,13 +20,6 @@ function BaseComponent(props) {
     	<div></div>
     )
 }
-// 2. 普通函数方式
-function BaseComponent(props) {
-    return (
-    	<div></div>
-    )
-}
-
 ```
 
 ## setState是异步的，有两种使用方式
