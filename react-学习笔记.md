@@ -1,5 +1,5 @@
 ## react组件通常是通过`class`实现的，而如果该组件不涉及任何逻辑，只是纯粹的页面展示工作时，可使用普通函数的方式实现
-```jsx
+```js
 // 1. class 方式
 import React, { Component } from 'react'
 
@@ -37,10 +37,10 @@ setState(prevState=>({ count: prevState.count + 1 }))
 
 ## react数据绑定与事件处理
 react 使用jsx语法将html与js结合在一起，可以在html代码中使用js代码（js代码必须使用`{}`包裹起来）
-```jsx
+```js
 
 // 数据绑定
-export default C1 class extends Component {
+export default class C1 extends Component {
     constructor(props) {
         super(props);
 
@@ -61,22 +61,42 @@ export default C1 class extends Component {
     }
 }
 
-// 事件处理
+// 事件处理 有3种使用方式
 export default class C2 extends Component {
     constructor(props) {
         super(props)
         this.state = {
             input: ''
         }
+        
+        // 1. 在constructor中绑定上下文
+        this.onClickHandler1 = this.onClickHandler1.bind(this)
     }
 
-    
+    onClickHandler1 () {
+        console.log(this); // => class C2
+    }
+
+    // 2. 使用箭头函数自动绑定上下文（这种方式比较灵活，推荐使用）
+    onClickHandler2 = () => {
+        console.log(this); // => class C2
+    }
+
+    // 3. 可用普通函数方式，也可使用箭头函数方式
+    textChange(e) {
+        this.setState({
+            input: e.target.value
+        })
+    }
 
     render() {
         return (
             <div>
-                <p>react中没有双向数据绑定，只能通过onChange来改变属性：
-                    <input type="text" onChange={this.inputChange} />
+                <p>
+                    react事件处理方式
+                    1. 普通方式：<button onClick={this.onClickHandler1}>按钮1</button>
+                    2. 箭头函数方式：<button onClick={this.onClickHandler2}>按钮2</button>
+                    3. 可传参的方式：<input type="text" onChange={e => this.textChange(e)} />
                 </p>
             </div>
         )
@@ -84,15 +104,165 @@ export default class C2 extends Component {
 }
 ```
 
+==**react中没有双向数据绑定，只能通过onChange来改变属性**==
+
+
+
 ## react 组件之间的传值：`props`
 1. 父组件传值给子组件：
-```js
-// 父组件
-<Cart data={this.state.cart} />
 
-// 子组件接收
-function() {
+```js
+export default class Father extends Component {
+    constructor(props) {
+        super(props);
+
+        this.state = {
+            cart: []
+        }
+    }
+
+    render() {
+        return (
+            <div>
+                <Child cart={this.state.cart} />
+            </div>
+        )
+    }
+}
+
+// 子组件不涉及逻辑处理，直接使用函数形式
+function Child(props) {
+    // 列表渲染：需要将js语法转为jsx语法
+    const cart = props.cart.map(c => (
+        // 必须填写key，作用与vue一致
+        <li key={c.id}>
+            {c.name} {c.price * c.count}
+        </li>
+    ))
+
+    return (
+        <div>
+            <ul>{cart}</ul>
+        </div>
+    )
+}
+
+```
+
+2. 子组件传值给父组件，状态提升：通过父组件传递进去的回调函数传值
+
+```js
+export default class Father extends Component {
+    constructor(props) {
+        super(props);
+
+        this.state = {
+            cart: []
+        }
+    }
+
+    // 数量 +1
+    addCount = item => {}
+
+    // 数量 -1
+    minusCount = item => {}
+
+    render() {
+        return (
+            <div>
+                <Child cart={this.state.cart} />
+            </div>
+        )
+    }
+}
+
+// 子组件不涉及逻辑处理，直接使用函数形式
+function Child(props) {
+    // 列表渲染：需要将js语法转为jsx语法
+    const cart = props.cart.map(c => (
+        // 必须填写key，作用与vue一致
+        <li key={c.id}>
+            {c.name} {c.price * c.count}
+            <p>
+                <span onClick={props.addCount}>+1</span>
+                <span onClick={props.minusCount}>-1</span>
+            </p>
+        </li>
+    ))
+
+    return (
+        <div>
+            <ul>{cart}</ul>
+        </div>
+    )
+}
+
+```
+
+## react中检测数据变化的根据是该属性的引用地址是否发生改变，言外之意就是说，如果是数组/对象等引用类型的数据，需要使用新的引用地址替换旧的地址，render方法才会执行，从而更新页面
+
+```js
+export default class Father extends Component {
+    constructor(props) {
+        super(props);
+
+        this.state = {
+            cart: []
+        }
+    }
+
+    // 数量 +1
+    addCount = item => {
+        // 需要复制一份新的cart数据
+        const newCart = [ ...this.state.cart ];
+
+        const idx = newCart.findIndex(c => c.id === item.id);
+        const item = newCart[idx];
+
+        if (item) {
+            // 为确保数据更新之后页面视图也会更新，此处直接删除掉该数据，然后在删除的地方再加入一条新数据
+            newCart.splice(idx, 1, { ...item, count: item.count + 1 });
+        } else {
+            newCart.push(item)
+        }
+
+        // 保存到状态
+        this.setState({
+            cart: newCart
+        })
+    }
+
+    // 数量 -1
+    minusCount = item => {}
+
+    render() {
+        return (
+            <div>
+                <Child cart={this.state.cart} />
+            </div>
+        )
+    }
+}
+
+// 子组件不涉及逻辑处理，直接使用函数形式
+function Child(props) {
+    // 列表渲染：需要将js语法转为jsx语法
+    const cart = props.cart.map(c => (
+        // 必须填写key，作用与vue一致
+        <li key={c.id}>
+            {c.name} {c.price * c.count}
+            <p>
+                <span onClick={props.addCount}>+1</span>
+                <span onClick={props.minusCount}>-1</span>
+            </p>
+        </li>
+    ))
+
+    return (
+        <div>
+            <ul>{cart}</ul>
+        </div>
+    )
 }
 ```
 
-2. 
