@@ -350,6 +350,9 @@ setInterval(() => {
 ```js
 class Comment extends Component {
 
+    /**
+     * shouldComponentUpdate 在初次渲染是不会执行的
+     */
     shouldComponentUpdate(nextProps) {
         if (
             nextProps.data.body === this.props.data.body &&
@@ -360,7 +363,7 @@ class Comment extends Component {
         return true;
     }
     render() {
-        console.log('render');
+        console.log('render'); // data中有几条数据，就render几次
         return (
             <div>
                 <p>{this.props.data.body}</p>
@@ -372,6 +375,13 @@ class Comment extends Component {
 ```
 
 改动之后代码看起来很繁琐，可以使用`pureComponent`替换`Component`进行优化
+
+#### pureComponent 纯组建，定制了 shouldComponentUpdate 后的Component（浅比较）
+缺点是必须使用 class 形式
+```js
+class Comp extends React.PureComponent { } 
+```
+
 ```js
 <Comment key={i} body={c.body} author={c.author}></Comment>
 ```
@@ -406,6 +416,22 @@ class Comment extends PureComponent {
 1. 确保数据类型是值类型
 2. 如果是引用类型，确保地址不变，同时不应当有深层次的数据变化
 
+```js
+// 在当前例子中，可以解套传值
+<Comment key={i} {...c}></Comment>
+
+class Comment extends PureComponent {
+    render() {
+        console.log('render');
+        return (
+            <div>
+                <p>{this.props.body}</p>
+                <p>{this.props.author}</p>
+            </div>
+        )
+    }
+}
+```
 
 函数式方式：使用React.memo()
 ```js
@@ -422,6 +448,9 @@ const Comment = React.memo(({ body, author }) => {
 ```
 
 ### 尽可能使用组件复用，而不是使用组件继承
+我们在扩展功能的时候，使用复合组件的方式，可以让你有足够敏捷的方式去定义你的自定义组件的外观和行为，而且这是一个明确的安全的方式。
+
+如果你有公用的非UI的逻辑，你可以把它抽取成 js 模块
 
 ```js
 import React, { Component } from 'react'
