@@ -108,7 +108,10 @@ export default class C2 extends Component {
 
 
 
-## react 组件之间的传值：`props`
+## react 组件交互：`props`
+
+组件的两种形式：`class`，`function`
+
 1. 父组件传值给子组件：
 
 ```js
@@ -266,3 +269,190 @@ function Child(props) {
 }
 ```
 
+## React组件化
+
+### 容器组件 VS 展示组件
+
+基本原则：
+- 容器组件负责数据获取（必须为`class 组件`：带有浓重的业务逻辑，比如接收处理数据，发送ajax请求，甚至可能会有状态。）
+- 展示组件负责根据props显示信息（`function 组件` / `class 组件`：只管展示数据）
+
+> 尽可能拆分组件，尽量多出现一些展示型组件，这样可以大大提高组件的复用性
+
+优势：
+1. 如何工作喝如何展示分离
+2. 重用性高
+3. 更高的可用性
+4. 更易于测试
+
+```js
+import React, { Component } from 'react'
+
+export default class CommentList extends Component {
+    constructor(props) {
+        super(props);
+
+        this.state = {
+            comments: []
+        };
+    }
+
+    componentDidMount() {
+        setTimeout(() => {
+            this.setState({
+                comments: [
+                    { body: 'react is very good', author: 'fecebox' },
+                    { body: 'vue is very good', author: 'youyuxi' }
+                ]
+            })
+        }, 1500);
+    }
+
+    render() {
+        return (
+            <div>
+                {this.state.comments.map((c, i) => (
+                    <Comment key={i} data={c}></Comment>
+                ))}
+            </div>
+        )
+    }
+}
+
+function Comment(props) {
+    return (
+        <div>
+            <p>{props.data.body}</p>
+            <p>----{props.data.author}</p>
+        </div>
+    )
+}
+
+```
+
+轮询服务器，数据没有改变时，会产生不必要的资源浪费（render以及diff算法对比数据产生的资源浪费）
+
+```js
+setInterval(() => {
+    this.setState({
+        comments: [
+            { body: 'react is very good', author: 'fecebox' },
+            { body: 'vue is very good', author: 'youyuxi' }
+        ]
+    })
+}, 1500);
+```
+
+针对上述问题，可以使用生命周期`shouldComponentUpdate`优化
+
+但是有了生命周期，普通的`function`组件就无法使用了，需要换一种写法`class`
+
+```js
+class Comment extends Component {
+
+    shouldComponentUpdate(nextProps) {
+        if (
+            nextProps.data.body === this.props.data.body &&
+            nextProps.data.author === this.props.data.author
+        ) {
+            return false;
+        }
+        return true;
+    }
+    render() {
+        console.log('render');
+        return (
+            <div>
+                <p>{this.props.data.body}</p>
+                <p>----{this.props.data.author}</p>
+            </div>
+        )
+    }
+}
+```
+
+改动之后代码看起来很繁琐，可以使用`pureComponent`替换`Component`进行优化
+```js
+<Comment key={i} body={c.body} author={c.author}></Comment>
+```
+
+```js
+import React { Component, pureComponent } from 'react';
+
+class Comment extends PureComponent {
+
+    // shouldComponentUpdate(nextProps) {
+    //     if (
+    //         nextProps.data.body === this.props.data.body &&
+    //         nextProps.data.author === this.props.data.author
+    //     ) {
+    //         return false;
+    //     }
+    //     return true;
+    // }
+    render() {
+        console.log('render');
+        return (
+            <div>
+                <p>{this.props.body}</p>
+                <p>----{this.props.author}</p>
+            </div>
+        )
+    }
+}
+```
+
+但是pureComponent里实现的是浅比较，想要使用它，就必须注意两个原则：
+1. 确保数据类型是值类型
+2. 如果是引用类型，确保地址不变，同时不应当有深层次的数据变化
+
+
+函数式方式：使用React.memo()
+```js
+const Comment = React.memo(({ body, author }) => {
+    console.log('render');
+    return (
+        <div>
+            <p>{body}</p>
+            <p>----{author}</p>
+        </div>
+    )
+})
+
+```
+
+### 尽可能使用组件复用，而不是使用组件继承
+
+```js
+import React, { Component } from 'react'
+
+// Dialog
+const Dialog = (props) => {
+    return (
+        <div style={ props.style ? {...props.style} : {} }>
+            {props.children}
+        </div>
+    );
+}
+
+// 扩展使用
+const WelcomeDialog = () => {
+    return (
+        <Dialog style={{ color: "green", width: "200px", height: "300px", border: "1px solid red" }}>
+            <p>welcome react</p>
+            <p>this is a welcomeDialog</p>
+        </Dialog>
+    )
+}
+
+export default class Composition extends Component {
+    render() {
+        return (
+            <div>
+                <WelcomeDialog />
+            </div>
+        )
+    }
+}
+
+```
