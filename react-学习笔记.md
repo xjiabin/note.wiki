@@ -446,6 +446,7 @@ const Comment = React.memo(({ body, author }) => {
 })
 
 ```
+memo 只是让函数组件拥有 pureComponent 的功能
 
 ### 尽可能使用组件复用，而不是使用组件继承
 我们在扩展功能的时候，使用复合组件的方式，可以让你有足够敏捷的方式去定义你的自定义组件的外观和行为，而且这是一个明确的安全的方式。
@@ -459,16 +460,24 @@ import React, { Component } from 'react'
 const Dialog = (props) => {
     return (
         <div style={ props.style ? {...props.style} : {} }>
+            {/* 等效vue中的匿名插槽 */}
             {props.children}
+
+            {/* 等效vue中的具名插槽 */}
+            <div className="footer">{props.footer}</div>
         </div>
     );
 }
 
 // 扩展使用
 const WelcomeDialog = () => {
+    function confirm(e) {
+        alert('react 确实好')
+    }
+    const confirmBtn = <button onClick={(e)=>confirm(e)}>button</button>
     return (
-        <Dialog style={{ color: "green", width: "200px", height: "300px", border: "1px solid red" }}>
-            <p>welcome react</p>
+        <Dialog style={{ color: "green", width: "400px", height: "300px", border: "5px solid red" }} footer={confirmBtn}>
+            <h1>welcome react</h1>
             <p>this is a welcomeDialog</p>
         </Dialog>
     )
