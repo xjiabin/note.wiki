@@ -271,6 +271,112 @@ function Child(props) {
 
 ## React组件化
 
+### 使用antd组件库
+
+#### 引入 antd
+
+`yarn add antd`
+
+修改`src/App.js`,引入antd的按钮文件
+
+```js
+import React from 'react';
+import Button from 'antd/es/button';
+import './App.css';
+
+const App = () => (
+  <div className="App">
+    <Button type="primary">Button</Button>
+  </div>
+);
+
+export default App;
+```
+
+修改 `src/App.css`，在文件顶部引入 antd/dist/antd.css。
+
+```css
+@import '~antd/dist/antd.css';
+
+.App {
+  text-align: center;
+}
+```
+
+#### 高级配置
+对 create-react-app 的默认配置进行自定义
+
+1. 使用 react-app-rewired。
+
+引入 react-app-rewired 并修改 package.json 里的启动配置
+
+`yarn add react-app-rewired customize-cra`
+
+```json
+/* package.json */
+"scripts": {
+-   "start": "react-scripts start",
++   "start": "react-app-rewired start",
+-   "build": "react-scripts build",
++   "build": "react-app-rewired build",
+-   "test": "react-scripts test",
++   "test": "react-app-rewired test",
+}
+```
+
+然后在项目根目录创建一个 config-overrides.js 用于修改默认配置。
+
+```js
+const { injectBabelPlugin } = require('react-app-rewired');
+
+module.exports = function override (config, env) {
+    // antd 的按需加载
+    config = injectBabelPlugin([
+        'import', { libraryName: 'antd', libraryDirectory: 'es', style: 'css' }
+    ], config)
+
+    return config
+}
+```
+
+2. 使用 babel-plugin-import
+babel-plugin-import 是一个用于按需加载组件代码和样式的 babel 插件
+
+`yarn add babel-plugin-import`
+
+```js
+const { override, fixBabelImports } = require('customize-cra');
+
+module.exports = override(
+    // antd 的按需加载
+    fixBabelImports('import', {
+        libraryName: 'antd',
+        libraryDirectory: 'es',
+        style: 'css'
+    })
+)
+```
+
+然后移除前面在 src/App.css 里全量添加的 @import '~antd/dist/antd.css'; 样式代码，并且按下面的格式引入模块。
+```js
+// src/App.js
+import React, { Component } from 'react';
+import { Button } from 'antd';
+import './App.css';
+
+class App extends Component {
+render() {
+    return (
+    <div className="App">
+        <Button type="primary">Button</Button>
+    </div>
+    );
+}
+}
+
+export default App;
+```
+
 ### 容器组件 VS 展示组件
 
 基本原则：
@@ -494,3 +600,157 @@ export default class Composition extends Component {
 }
 
 ```
+
+### 保证组件功能的单一性
+对功能、逻辑扩展的时候，HOC(高阶组件)是不二是选择
+
+### 高阶组件
+> 高阶组件就是一个函数，它接收一个组件，然后返回一个全新的组件（由传入的组件加工而来）。
+
+提高组件复用率，首先想到的就是抽离相同逻辑，在react里就有了 HOC(High-Order Component) 的概念
+
+高阶组件也是一个组件，但它返回另一个组件，产生新的组件可以对属性进行包装，也可以重写部分生命周期
+
+如：
+```js
+// 高阶组件。接收一个组件，返回一个新的组件
+const packComponent = (Component) => {
+    const newComponent = (props) => {
+        return <Component {...props} name="经过React包装过的高阶组件" />
+    }
+    return newComponent;
+}
+```
+上面packComponent组件其实就是代理了Component，只是多传了一个name属性
+
+- 甚至是可以重写组件的生命周期
+```js
+import React, { Component } from 'react'
+
+function Com1(props) {
+    return (
+        <div>{props.stage} - {props.name}</div>
+    )
+}
+
+const withName = (Comp) => {
+    // 可以重写生命周期
+    class newComponent extends Component {
+        constructor(props) {
+            super(props);
+            this.state = {
+                name: '---'
+            }
+        }
+        componentDidMount() {
+            console.log('do something');
+            this.setState({ name: '高阶组件的使用' })
+        }
+        render() {
+            return (
+                <Comp {...this.props} name={this.state.name} />
+            )
+        }
+    }
+
+    return newComponent
+}
+export default withName(Com1);
+```
+
+### 高阶链式调用
+```js
+const withLog = Comp => {
+    console.log('withLog 渲染了');
+    return props => <Comp {...props} />
+}
+export default withLog(withName(Com1));
+```
+
+### 高阶组件装饰器写法
+`export default withLog(withName(Com1));`
+链式写法略显单挑，逻辑比较绕，ES7中有一个优秀的语法——装饰器，专门用来处理这种问题
+
+#### 安装babel插件
+babel >= 7.x
+`npm install --save-dev @babel/plugin-proposal-decorators`
+
+babel @6.x
+`npm install --save-dev babel-plugin-transform-decorators-legacy`
+
+```js
+const { injectBabelPlugin } = require('react-app-rewired');
+
+module.exports = function override(config, env) {
+    // antd 的按需加载
+    config = injectBabelPlugin([
+        'import', { libraryName: 'antd', libraryDirectory: 'es', style: 'css' }
+    ], config)
+
+    // 添加装饰器能力
+    config = injectBabelPlugin([
+        '@babel/plugin-proposal-decorators', { 'legacy': true } // 将代码转化为传统代码
+    ], config)
+    return config
+}
+```
+
+或者
+
+```js
+const { override, fixBabelImports, addDecoratorsLegacy } = require('customize-cra');
+
+module.exports = override(
+    // antd 的按需加载
+    fixBabelImports('import', {
+        libraryName: 'antd',
+        libraryDirectory: 'es',
+        style: 'css'
+    }),
+
+    // 开启装饰器babel插件功能
+    addDecoratorsLegacy()
+)
+```
+
+改造链式调用的写法
+
+```js
+@withName
+@withLog
+function Com1(props) {
+    return (
+        <div>{props.stage} - {props.name}</div>
+    )
+}
+
+// 直接导出 Com1
+export default Com1;
+```
+
+如果想使用装饰器，就必须是一个 class
+```t
+./src/components/Hoc.js
+Syntax error: Leading decorators must be attached to a class declaration (5:1)
+
+  3 | @withName
+  4 | @withLog
+> 5 | function Com1(props) {
+    | ^
+  6 |     return (
+  7 |         <div>{props.stage} - {props.name}</div>
+  8 |     )
+```
+
+```js
+@withName
+@withLog
+class Com1 extends Component {
+    render() {
+        return (
+            <div>{this.props.stage} - {this.props.name}</div>
+        )
+    }
+}
+```
+*需要注意的是：withName和withLog两个函数必须在 Com1 之前声明，因为此处不是使用 function 的方式声明的，不会声明提前*
