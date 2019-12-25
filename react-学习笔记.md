@@ -754,3 +754,96 @@ class Com1 extends Component {
 }
 ```
 *需要注意的是：withName和withLog两个函数必须在 Com1 之前声明，因为此处不是使用 function 的方式声明的，不会声明提前*
+
+### context 上下文
+vue中的 `Provide&inject`模式的来源——context
+
+这种模式下有两个角色，一个是`Provide`，一个是`Consumer`。
+`Provide`在外层的组件，内部需要数据的，就用`Consumer`来获取
+
+#### 老版本的 context
+1. getChildContext用来返回数据
+2. 定义childContextTypes声明
+
+#### 新版本上下文
+```js
+const Context = React.createContext();
+const Provider = Context.Provider;
+const Consumer = Context.Consumer;
+
+const store = {
+    name: 'context 上下文',
+    sayHi() {
+        console.log(this.name);
+    }
+}
+
+export default class ContextSample extends Component {
+    render() {
+        return (
+            // value 是固定的
+            <Provider value={store}> 
+                <Consumer>
+                    {
+                        value => (
+                            <div>
+                                <div>{value.name}</div>
+                                <button onClick={() => value.sayHi()}>按钮</button>
+                            </div>
+                        )
+                    }
+                </Consumer>
+            </Provider>
+        )
+    }
+}
+```
+
+#### 使用高阶组件的装饰器语法
+上述代码写起来繁琐，很容易出错。所以我们使用装饰器来改造它
+
+```js
+
+const withProvider = Comp => (
+    props => (
+        <Provider value={store}>
+            <Comp {...props} />
+        </Provider>
+    )
+)
+
+const withComsumer = Comp => (
+    props => (
+        <Consumer>
+            {value => <Comp {...props} value={value} />}
+        </Consumer>
+    )
+)
+
+// 在 Inner 外层套一个 Comsumer
+@withComsumer
+class Inner extends Component {
+    render() {
+        return (
+            <div>
+                {this.props.value.name}
+                <button onClick={() => this.props.value.sayHi()}>sayHi</button>
+            </div>
+        )
+    }
+}
+
+// 在 ContextSample 外层套一个 Provider
+@withProvider
+class ContextSample extends Component {
+    render() {
+        return (
+            <div>
+                <Inner></Inner>
+            </div>
+        )
+    }
+}
+
+export default ContextSample;
+```
