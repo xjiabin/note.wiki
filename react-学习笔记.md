@@ -847,3 +847,268 @@ class ContextSample extends Component {
 
 export default ContextSample;
 ```
+
+### 模拟Antd自定义Form表单组件
+
+#### FormSample
+首先创建一个普通的 `FormSample` 组件
+
+```js
+class FormSample extends Component {
+    render() {
+        const { getFieldDecorator } = this.props;
+        return (
+            <div>
+                <input type="text" />
+                <input type="password" />
+                <button>登录</button>
+            </div>
+        )
+    }
+}
+```
+
+为了给 `input` 等标签添加“规则”“事件”等，我们需要扩展`FormSample`组件
+
+```js
+class FormSample extends Component {
+    render() {
+        const { getFieldDecorator } = this.props;
+        return (
+            <div>
+                {
+                    getFieldDecorator('uname', {
+                        rules: [{required: true, message: '请输入用户名'}]
+                    })(<input type="text" />)
+                }
+                {
+                    getFieldDecorator('pwd', {
+                        rules: [{required: true, message: '请输入密码'}]
+                    })(<input type="password" />)
+                }
+                <button>登录</button>
+            </div>
+        )
+    }
+}
+```
+`getFieldDecorator` 由上级组件通过 props 传入
+
+所以我们需要定义一个上级组件
+
+#### FormCreate 组件
+
+创建一个高阶组件，用来包装并扩展 FormSample
+
+```js
+function FormCreate (Comp) {
+    return class extends React.Component {
+        constructor(props) {
+            super(props);
+        }
+        render() {
+            return (
+                <Comp
+                    {...this.props} // 原有的属性不能丢。
+                />
+            )
+        }
+    }
+}
+```
+
+由FormSample组件可见：`getFieldDecorator`接收两个参数，一个是字段id，另一个是该字段的选项。然后返回一个函数，该函数接收一个 标签/组件。
+
+```js
+function FormCreate (Comp) {
+    return class extends React.Component {
+        constructor(props) {
+            super(props);
+
+            this.options = {}; // 保存各个字段的选项配置
+            this.state = {}; // 保存各个字段的值
+        }
+        getFieldDecorator = (filed, options) => {
+            this.options[field] = options; // 保存选项
+
+            return (fieldElem) => {
+                return React.cloneElement(fieldElem, {
+                    name: field,
+                    value: this.state[field],
+                    onChange: this.handleChange
+                })
+            }
+        }
+        handleChange = e => {
+            let { name, value } = e.target;
+            this.setState({
+                [name]: value
+            })
+        }
+        render() {
+            return (
+                <Comp
+                    {...this.props} // 原有的属性不能丢。
+                    getFieldDecorator={this.getFieldDecorator}
+                />
+            )
+        }
+    }
+}
+```
+
+- 使用 `React.cloneElement()`而不直接返回 `fieldElem` 的原因：
+> 1. 在React中，无法对原有的属性进行操作，比如：`fieldElem.value=xxx`，这样是不行的。
+> 2. 为了扩展包装的组件，给组件添加属性，事件等...
+
+- input 元素的 onchange 事件，为什么要提取到 FormCreate 组件中？
+```js
+onChange: this.handleChange
+```
+> 目的是把所有表单控件的数据控制一下，避免当组件发生变化，以及组件之间的来回通信时操作起来麻烦，这样可以直接持有下面层级组件的变化，同时对于低层级的组件来说，他们不用考虑什么事，只管运转，数据的变化交给父组件来做。这也是 react 组件化的思想，低层级的组件尽量让它成为傻瓜型组件，只管显示.
+
+#### 表单项校验
+在表单项值变化时做校验
+
+FormCreate
+```js
+handleChange = (e) => {
+    let { name, value } = e.target;
+    this.setState({
+        [name]: value
+    }, () => {
+        this.validateField(name)
+    })
+}
+
+validateField = (field) => {
+    let descriptor = { [field]: this.options[field].rules };
+    let validator = new schema(descriptor);
+    return validator.validate({ [field]: this.state[field] })
+        .then(res => {
+            this.setState({
+                [`${field}ErrorMessage`]: ''
+            });
+            return Promise.resolve(true);
+        }).catch(({ errors }) => {
+            this.setState({
+                [`${field}ErrorMessage`]: errors[0].message
+            });
+            return Promise.resolve(false);
+        });
+}
+
+```
+
+#### 提交表单时，做全局校验
+
+FormCreate
+```js
+// 校验所有字段
+validate = async (cb) => {
+    let task = Object.keys(this.options).map(field => this.validateField(field));
+
+    let result = await Promise.all(task);
+    let isValite = result.every(i => i === true);
+
+    // 回调函数兼容写法
+    cb && cb(isValite);
+    return isValite;
+}
+```
+
+FormSample
+```js
+onSubmit = async () => {
+    let validateResult = await this.props.validate();
+    if (validateResult) {
+        console.log('校验成功');
+    } else {
+        console.log('校验失败');
+    }
+}
+```
+
+#### 增加Input和FormItem组件
+为了更好的用户体验，创建一个FormItem，显示错误信息
+```js
+class FormItem extends Component {
+    render() {
+        return (
+            <div className="form-item">
+                {/* 展示子组件 */}
+                {this.props.children}
+
+                {/* 显示错误信息 */}
+                {this.props.validateStatus === 'error' && (
+                    <span style={{ color: 'red' }}>{this.props.help}</span>
+                )}
+            </div>
+        )
+    }
+}
+```
+
+为了更好的UI显示，新增控件前面的图标
+```js
+class Input extends Component {
+    render() {
+        return (
+            <div>
+                {/* 前缀图标 */}
+                {this.props.prefix}
+
+                <input {...this.props} />
+            </div>
+        )
+    }
+}
+```
+
+使用
+```js
+@FormCreate
+class FormSample extends Component {
+    onSubmit = async () => {
+        let validateResult = await this.props.validate();
+        if (validateResult) {
+            console.log('校验成功');
+        } else {
+            console.log('校验失败');
+        }
+    }
+    render() {
+        const { getFieldDecorator, isFieldTouch, getFieldError } = this.props;
+
+        const userNameError = isFieldTouch('uname') && getFieldError('uname');
+        const passwordError = isFieldTouch('pwd') && getFieldError('pwd');
+        return (
+            <div>
+                <FormItem
+                    validateStatus={userNameError ? 'error' : ''}
+                    help={userNameError || ''}
+                >
+                    {
+                        getFieldDecorator('uname', {
+                            rules: [{ required: true, message: '请输入用户名' }]
+                        })(<Input type="text" placeholder="用户名" />)
+                    }
+                </FormItem>
+                <FormItem
+                    validateStatus={passwordError ? 'error' : ''}
+                    help={passwordError || ''}
+                >
+                    {
+                        getFieldDecorator('pwd', {
+                            rules: [{ required: true, message: '请输入密码' }]
+                        })(<Input type="password" placeholder="密码" />)
+                    }
+                </FormItem>
+                <div>
+                    <button onClick={this.onSubmit}>登录</button>
+                </div>
+            </div>
+        )
+    }
+}
+```
