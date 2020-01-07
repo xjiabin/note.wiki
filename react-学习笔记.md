@@ -601,6 +601,31 @@ export default class Composition extends Component {
 
 ```
 
+#### props.children 是什么？
+> 答：**是任意合法的 js 表达式，包括函数**
+
+> 让嵌套的内容可以访问到父组件的数据
+
+> 原理跟 context 一样的
+
+比如：
+```js
+const api = {
+    getUser: () => ({ name: 'jelly', age: 20 })
+}
+function Fetcher(props) {
+    let user = api[props.name]();
+    return props.children(user)
+}
+
+
+// ...
+<Fetcher name="getUser">
+    {(user) => (<p>{user.name}-{user.age}</p>)}
+</Fetcher>
+// ...
+```
+
 ### 保证组件功能的单一性
 对功能、逻辑扩展的时候，HOC(高阶组件)是不二是选择
 
@@ -1112,4 +1137,3 @@ class FormSample extends Component {
     }
 }
 ```
-
