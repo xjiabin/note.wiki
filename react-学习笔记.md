@@ -626,6 +626,67 @@ function Fetcher(props) {
 // ...
 ```
 
+#### children是否可以修改 —— 不可修改
+1. 可以根据children进行操作，返回新的children
+
+**React.Children提供了若干操作嵌套内容的帮助方法**
+```js
+// 筛选出P标签
+function FilterP (props) {
+    return (
+        <div>
+            {React.Children.map(props.children, child => {
+                console.log(child); // vdom
+                if (child.type !== 'p') return;
+                return child;
+            })}
+        </div>
+    )
+}
+
+// 操作children
+<FilterP>
+    <h2>vue 不错</h2>
+    <p>vue 不错</p>
+    <h2>react 也不错</h2>
+    <p>react 也不错</p>
+</FilterP>
+```
+h2标签就会被过滤掉，只显示P标签
+
+2. 扩展标签的属性
+
+无法在现有的children中进行属性扩展操作
+`TypeError: Cannot add property name, object is not extensible`
+
+```js
+function RadioGrop (props) {
+    return (
+        <div>
+            {React.Children.map(props.children, child => {
+                return React.cloneElement(child, { name: props.name })
+            })}
+        </div>
+    )
+}
+            // es6特性，解构出 props 中children字段, 其他的放在rest对象中
+function Radio ({children, ...rest}) {
+    return (
+        <label>
+            <input type="radio" {...rest} />{children}
+        </label>
+    )
+}
+
+
+<RadioGrop name="mvvm">
+    <Radio value="vue" className="radio">Vue</Radio>
+    <Radio value="React" className="radio">React</Radio>
+    <Radio value="angular" className="radio">angular</Radio>
+</RadioGrop>
+```
+
+
 ### 保证组件功能的单一性
 对功能、逻辑扩展的时候，HOC(高阶组件)是不二是选择
 
