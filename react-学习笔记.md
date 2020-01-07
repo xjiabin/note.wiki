@@ -1334,5 +1334,59 @@ export default connect(
 
 connect()接收四个参数，它们分别是mapStateToProps，mapDispatchToProps，mergeProps和options
 
-### redux 中的异步
+### redux 中间件
+利用redux中间件机制可以在实际action响应之前执行其他额外的业务逻辑.
 
+> Action => Middlewares(中间件，先注册的先执行) => Store(Reducer) => UI
+
+redux-thunk  redux-logger，利用它们可以实现异步任务和日志记录
+
+1. 安装
+`npm install redux-thunk redux-logger -S`
+
+2. 使用中间件
+store.js
+```js
+// 从redux中引入 applyMiddleware: 应用中间件
+import { createStore, applyMiddleware } from 'redux'
+import logger from 'redux-logger'
+import thunk from 'redux-thunk'
+
+// 动作执行者
+const countReducer = (state=0, action) => {
+    // ...
+}
+
+export default createStore(countReducer, applyMiddleware(logger))
+```
+
+使用 redux-thunk，ReduxTest.js
+```js
+// dispatch映射
+const mapDispatchToProps = dispatch => ({
+    // ...
+    asyncAdd: () => {
+        setTimeout(() => {
+            dispatch({ type: 'add' })
+        }, 1000);
+    }
+})
+
+<div>
+    <button onClick={() => this.props.asyncAdd()}>同步+</button>
+    <button onClick={() => this.props.minus()}>同步-</button>
+</div>
+```
+
+**mapDispatchToProps 另一种写法**
+```js
+const mapDispatchToProps = {
+    add: () => ({type: 'add'}),
+    minus: () => ({type: 'minus'}),
+    asyncAdd: () => dispatch => {
+        setTimeout(() => {
+            dispatch({ type: 'add' })
+        }, 2000);
+    }
+}
+```
