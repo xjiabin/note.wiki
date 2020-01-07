@@ -1137,3 +1137,141 @@ class FormSample extends Component {
     }
 }
 ```
+
+## redux && react-redux
+
+### redux 上手
+
+`React Components`(state) -> `Action Creators`(dispatch(action)) -> `Store`(ProviousState, action) -> `reducers`newState -> `Store` -> `React Components`
+
+> 组件使用state，在组件中派发一个dispatch动作，通知给Store，但是Store不会更改，会告诉Reducers去修改，然后传递一个修改后的state给Store，Store再通知组件去更新。
+
+1. 安装：`npm install redux --save`
+
+2. redux中的角色
+
+  + store: 状态载体，访问状态、提交状态更新、监听状态变更
+  + Reducer: 状态更新具体执行者，纯函数
+  + Action: 存放数据的对象，即消息载体，只能被别人操作，自己不能进行任何操作
+
+3. redux 基本使用
+
+store.js
+
+```js
+import { createStore } from 'redux'
+
+// reducer 状态修改具体执行者
+// state可以是任意类型任意值；此例创建一个计数器的Reducer所以默认为0，数值类型
+const countReducer = (state = 0, action) => {
+
+    // 标准写法是写一个siwtch，判断action.type的值做对应操作
+    switch (action.type) {
+        case 'add':
+            return state + 1;
+        case 'minus':
+            return state + 1;
+        default:
+            return state;
+    }
+}
+```
+
+- 通过 `.getState()` 获取 state 值
+
+ReduxTest.js
+```js
+import React, { Component } from 'react'
+import store from '../store/store'
+
+export default class ReduxTest extends Component {
+    render() {
+        return (
+            <div>
+                {store.getState()}
+            </div>
+        )
+    }
+}
+```
+
+- 通过 `.dispatch()` 修改 state 值
+
+dispatch 接收一个对象，该对象是 修改的命令，以及要传递的参数
+```js
+<button onClick={() => store.dispatch({type: 'add'})}>+</button>
+<button onClick={() => store.dispatch({type: 'minus'})}>-</button>
+```
+
+- 最简单的使用方式
+
+index.js
+
+```js
+import store from 'redux'
+
+// store 的订阅函数: 当store变化时，执行里面的回调函数
+store.subscribe(() => {
+    // 这里需要做的就是重新渲染组件
+    ReactDOM.render(<ReduxTest />, document.querySelector('#root'))
+})
+```
+
+### react-redux 的使用
+
+1. 安装：`npm install react-redux --save`
+
+2. 使用
+
+index.js
+```js
+import {Provider} from 'react-redux'
+ReactDOM.render(
+    // Provider 包装，传入一个 store 即可
+    <Provider store={store}>
+        <ReduxTest />,
+    </Provider>
+    document.querySelector('#root')
+)
+```
+
+在组件中，直接把它当成属性使用即可
+**使用 connect 包装需要使用 store 的组件，将state注入到组件中**
+
+ReduxTest.js
+```js
+// 使用高阶组件(connect)包装需要使用 store 的组件，将state注入到组件中
+import { connect } from 'react-redux'
+
+class ReduxTest extends Component {
+    render() {
+        return (
+            <div>
+                <p>{this.props.num}</p>
+                <div>
+                    <button onClick={() => this.props.add() }>+</button>
+                    <button onClick={() => this.props.minus() }>-</button>
+                </div>
+            </div>
+        )
+    }
+}
+
+const mapStateToProps = state => ({ num: state.num })
+const mapDispatchToProps = dispatch => ({
+    add: () => dispatch({ type: 'add' }),
+    minus: () => dispatch({ type: 'minus' })
+})
+
+// connect 是一个工厂函数，返回一个高阶组件
+// `connect([mapStateToProps], [mapDispatchToProps], [mergeProps], [options])`
+export default connect(
+    mapStateToProps,
+    mapDispatchToProps
+)(ReduxTest)
+```
+
+connect()接收四个参数，它们分别是mapStateToProps，mapDispatchToProps，mergeProps和options
+
+### redux 中的异步
+
