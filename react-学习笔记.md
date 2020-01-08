@@ -1318,7 +1318,9 @@ class ReduxTest extends Component {
     }
 }
 
+// mapStateToProps() in Connect(ReduxTest) must return a plain object. Instead received 1.
 const mapStateToProps = state => ({ num: state.num })
+
 const mapDispatchToProps = dispatch => ({
     add: () => dispatch({ type: 'add' }),
     minus: () => dispatch({ type: 'minus' })
@@ -1389,4 +1391,84 @@ const mapDispatchToProps = {
         }, 2000);
     }
 }
+```
+
+### 重构 redux
+将counterReucer 相关的全部抽离到 `counterReducer.js` 文件中
+
+```js
+// reducer 状态修改具体执行者
+export default (state = { num: 1 }, action) => {
+    switch (action.type) {
+        case 'add':
+            return {
+                ...state,
+                num: state.num + 1
+            };
+        case 'minus':
+            return {
+                ...state,
+                num: state.num - 1
+            };
+        default:
+            return state;
+    }
+}
+
+/* ActionCreater 动作创建者 */
+function add() {
+    return { type: 'add' }
+}
+function minus() {
+    return { type: 'minus' }
+}
+function asyncAdd() {
+    return (dispatch, getState) => {
+        console.log(getState()); // 当前状态
+        setTimeout(() => {
+            dispatch({ type: 'add' })
+        }, 2000);
+    }
+}
+/* ActionCreater end */
+
+export {
+    add, minus, asyncAdd
+}
+```
+
+重命名 store.js -> index.js
+```js
+import { createStore, applyMiddleware } from 'redux'
+import logger from 'redux-logger';
+import thunk from 'redux-thunk';
+
+// 引入counterReducer
+import counterReducer from './modules/counterReducer'
+
+export default createStore(counterReducer, applyMiddleware(logger, thunk))
+```
+
+ReduxTest.js
+```js
+import { add, minus, asyncAdd } from '../store/modules/counterReducer'
+
+// dispatch映射
+const mapDispatchToProps = {
+    add, minus, asyncAdd
+}
+```
+
+### 使用 conbineReducers 组合多个 reducer , 实现模块化
+
+```js
+import { createStore, applyMiddleware, combineReducers } from 'redux'
+export default createStore(
+    combineReducers({ counter }),
+    applyMiddleware(logger, thunk)
+)
+
+// 使用
+// 状态映射                       需要加上key
+const mapStateToProps = state => state.counter
 ```
