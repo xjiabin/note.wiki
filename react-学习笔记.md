@@ -1472,3 +1472,236 @@ export default createStore(
 // 状态映射                       需要加上key
 const mapStateToProps = state => state.counter
 ```
+
+## react 路由
+> 只需要安装 [react-router-dom](https://reacttraining.com/react-router) 就够了，无需安装 react-router
+
+### react-router-dom
+1. 特点
+ - 路由也是组件（是视图的一部分）
+ - 分布式配置
+ - 包含是匹配（可能匹配多个路由）
+
+2. 安装
+`npm install --save react-router-dom`
+
+3. 使用
+```js
+import React, { Component } from 'react'
+import { BrowserRouter, Link, Route, Switch } from 'react-router-dom'
+
+function Home() {
+    return (
+        <div>home</div>
+    )
+}
+function About() {
+    return (
+        <div>About</div>
+    )
+}
+function User() {
+    return (
+        <div>User</div>
+    )
+}
+
+export default class RouterSample extends Component {
+    render() {
+        return (
+            <BrowserRouter>
+                <ul>
+                    <li>
+                        <Link to="/">home</Link>
+                    </li>
+                    <li>
+                        <Link to="/about">about</Link>
+                    </li>
+                    <li>
+                        <Link to="/user">user</Link>
+                    </li>
+                </ul>
+
+                {/* 路由配置 switch: 当前路由会匹配第一个匹配到的route，然后结束匹配 */}
+                <Switch>
+                    <Route path="/about" component={About} />
+                    <Route path="/user" component={User} />
+                    <Route path="/" component={Home} />
+                </Switch>
+            </BrowserRouter>
+        )
+    }
+}
+```
+如果加上了`<Swith />` ，那么当前路由就会在其中的路由中只匹配一个（第一个匹配到的）。
+注意：如果 `<Route />` 都有`path`属性，那么应该把 `path="/"` 放到最后一个，才不会阻断其他路由的匹配。
+
+```js
+<Route path="/" component={Home} />
+```
+
+#### 路由传参
+
+**在path中使用占位符传参 `path="/detail/:course"`**
+```js
+<ul>
+    <li><Link to="/detail/web">web</Link></li>
+    <li><Link to="/detail/python">python</Link></li>
+    <li><Link to="/detail/java">java</Link></li>
+</ul>
+
+
+<Switch>
+    <Route path="/detail/:course" component={Detail}></Route>
+</Switch>
+
+// Detail 组件获取参数
+// props 解构: {match, history, location}
+function Detail({match, history, location}) {
+    return (
+        <div>
+            {match.params.course}
+            <button onClick={history.goBack}>返回</button>
+            <button onClick={() => history.push('/')}>回首页</button>
+        </div>
+    )
+}
+```
+
+**使用 `history.push()` 传参**
+```js
+function Detail({match, history, location}) {
+    return (
+        <div>
+            {match.params.course}
+            <button onClick={() => history.push({
+                pathname: '/',
+                state: {foo: 'bar'},
+                name: 'tom'
+            })}>回首页, 带参数</button>
+        </div>
+    )
+}
+
+// Home 组件获取参数
+function Home({match, history, location}) {
+    console.log(location);// => {pathname: "/", state: {foo:"bar"}, name: "tom", search: "", hash: "", key: "yggyvn"}
+    return (
+        <div>...</div>
+    )
+}
+```
+
+#### 404 页面
+
+只要 `<Route />` 去掉 `path` 就可以匹配到这个路由
+```js
+{/* 404页面  但是必须放在 <Switch /> 里的最后一个 */}
+<Route component={NotMatch} />
+```
+
+#### 路由嵌套
+
+假设我们有一个user链接，user组件下有个人信息和我的订单
+```js
+<Link to="/user">user</Link>
+```
+
+user 组件
+```js
+function User() {
+    return (
+        <div>
+            <h2>用户中心</h2>
+            
+            {/* 组件里嵌套 Link 路由 */}
+            <Link to="/user/me">个人信息</Link>
+            <Link to="/user/order">我的订单</Link>
+
+            {/* 路由配置 */}
+            <Switch>
+                <Route path="/user/me" component={()=>(<div>个人信息</div>)}/>
+                <Route path="/user/order" component={()=>(<div>订单信息</div>)}/>
+
+                {/* 重定向 */}
+                <Redirect to="/user/me" />
+            </Switch>
+        </div>
+    )
+}
+```
+
+#### 路由守卫
+
+如果用户登录了，就跳转到对应组件，如果没有登录，则跳转到登录页面
+
+1. 定义可以验证的高阶组件
+
+```js
+function PrivateRoute({ component: Component, ...rest }) {
+    return (
+        // 返回的是 Route
+        <Route {...rest} render={
+            (props) => (
+                auth.isLogin ?
+                    <Component {...props} /> : // 登录了就直接去对应的组件
+                    <Redirect to={{ // 否则就重定向去登录页面
+                        pathname: '/login',
+                        state: { from: props.location.pathname }
+                    }} />
+            )
+        } />
+    )
+}
+```
+render和component选项二选一，render 可以根据条件来渲染组件的函数。
+
+2. 使用
+```js
+<Route path="/login" component={Login} />
+
+<PrivateRoute path="/user" component={User} />
+```
+
+定义Login组件
+```js
+class Login extends Component {
+    constructor(props) {
+        super(props);
+        this.state = { isLogin: false };
+    }
+
+    login = () => {
+        auth.login(() => {
+            this.setState({isLogin: true});
+        })
+    }
+
+    render() {
+        console.log('render');
+        // 回跳地址
+        const from = this.props.location.state.from || '/';
+        // 如果登录了就直接到 回跳地址
+        if (this.state.isLogin) return <Redirect to={from} />
+
+        return (
+            <div>
+                <h2>登录</h2>
+                <input type="button" value="登录" onClick={this.login} />
+            </div>
+        )
+    }
+}
+
+const auth = {
+    isLogin: false,
+    login(cb) {
+        let t = setTimeout(() => {
+            this.isLogin = true;
+            cb && cb();
+            clearTimeout(t);
+        }, 2000);
+    }
+}
+```
+
