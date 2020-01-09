@@ -1705,3 +1705,134 @@ const auth = {
 }
 ```
 
+### 路由守卫 + redux状态管理
+
+#### 定义 userReducer
+
+```js
+const initState = {
+    isLogin: false,
+    userInfo: {}
+}
+
+export default (state=initState, { type, payload }) => {
+    switch(type) {
+        case 'login':
+            return {
+                ...state,
+                isLogin: true
+            }
+            break;
+        default:
+            return state;
+    }
+}
+
+// 异步登录
+export function asyncLogin(payload) {
+    // 异步操作要返回一个函数
+    return (dispatch, getState) => {
+        let t = setTimeout(() => {
+            dispatch({ type: 'login', payload})
+            clearTimeout(t)
+        }, 2000);
+    }
+}
+```
+
+`mapDispatchToProps`：如果是异步操作需要返回一个函数；如果是同步操作，直接返回动作指令
+
+```js
+// 同步
+function add() {
+    // 返回一个动作指令
+    return { type: 'add' }
+}
+// 异步
+export function asyncLogin(payload) {
+    // 异步操作要返回一个函数
+    return (dispatch, getState) => {
+        // todo
+        dispatch({ type: 'login', payload})
+    }
+}
+```
+
+#### 使用store
+
+挂载 store
+
+```js
+import ReactDOM from 'react-dom'
+import { Provider } from 'react-redux'
+import store from '../src/store'
+
+ReactDOM.render(
+    <Provider store={store}>
+        <RouterSample></RouterSample>
+    </Provider>,
+    document.querySelector('#root')
+)
+```
+
+connect 组件
+```js
+import { connect } from "react-redux";
+import { asyncLogin } from '../store/modules/userReducer'
+
+const mapStateToProps = state => state.user;
+const mapDispatchToProps = { asyncLogin }
+
+// 路由守卫：定义可以验证的高阶组件
+@connect(mapStateToProps)
+class PrivateRoute extends Component {
+    render() {
+        const { component: Component, isLogin, ...rest } = this.props;
+        console.log(this.props);
+        return (
+            // 返回的是 Route  传入 rest 目的是为了去掉 component 选项，否则 render() 会被忽略
+            <Route {...rest}
+                render={props =>
+                    isLogin ?
+                        <Component {...props} /> :
+                        <Redirect to={{
+                            pathname: '/login',
+                            state: { from: props.location.pathname }
+                        }} />
+
+                }
+            />
+        )
+    }
+}
+
+// 登录组件
+@connect(mapStateToProps, mapDispatchToProps)
+class Login extends Component {
+    render() {
+        // 回跳地址
+        const from = this.props.location.state.from || '/';
+        if (this.props.isLogin) return <Redirect to={from} />
+
+        return (
+            <div>
+                <h2>登录</h2>
+                <input type="button" value="登录" onClick={() => this.props.asyncLogin()} />
+            </div>
+        )
+    }
+}
+```
+
+`<PrivateRoute />` 组件中返回的 `<Route component />`与`<Route render />`不能同时使用，`<Route render />`会被忽略掉。所以 `<Route />` 传参数的时候，应该将`this.props.component`去掉，否则后面定义的 `render()` 会被忽略
+
+```js
+const { component: Component, isLogin, ...rest } = this.props;
+
+// ...
+    <Route {...rest} />
+// ...
+```
+
+当 store 中 `state.isLogin` 发生变化的时候，被`@connect(mapStateToProps)`
+包裹的`PrivateRoute`组件就会重新渲染。从而根据条件渲染组件。
