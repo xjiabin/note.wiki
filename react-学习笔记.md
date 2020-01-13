@@ -1473,6 +1473,9 @@ export default createStore(
 const mapStateToProps = state => state.counter
 ```
 
+### [浅析Redux 的 store enhancer](https://www.jianshu.com/p/04d3fefea8d7)
+### [reduce与redux中compose函数](https://www.jianshu.com/p/c9dfe57c4a4e)
+
 ## react 路由
 > 只需要安装 [react-router-dom](https://reacttraining.com/react-router) 就够了，无需安装 react-router
 
