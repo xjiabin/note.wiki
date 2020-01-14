@@ -1839,3 +1839,148 @@ const { component: Component, isLogin, ...rest } = this.props;
 
 当 store 中 `state.isLogin` 发生变化的时候，被`@connect(mapStateToProps)`
 包裹的`PrivateRoute`组件就会重新渲染。从而根据条件渲染组件。
+
+
+## 使用 redux-saga 替代 redux-thunk
+
+> [redux-saga 中文](https://redux-saga-in-chinese.js.org/)
+
+`redux-saga` 是一个用于管理应用程序的库，它的目标是让副作用（例如**异步获取数据**，访问浏览器缓存等）管理更容易，执行更高效，测试更简单，在处理故障时更容易。
+
++ 安装 `npm install redux-saga -S`
++ 使用：用户登录`saga`实现
+
+1. 创建 `store/sagas.js`
+```js
+import { call, put, takeEvery } from 'redux-saga/effects';
+
+// 模拟登录接口
+const userService = {
+    login: function({ uname, pwd }) {
+        return new Promise((resolve, reject) => {
+            setTimeout(_ => {
+                if (uname == 'tom' && pwd == '123') {
+                    resolve({ id: 1, name: 'tom' });
+                } else {
+                    reject('用户名或密码错误')
+                }
+            }, 1000)
+        })
+    }
+}
+
+// work saga
+function* fetchUser(action) {
+    try {
+        const result = yield call(userService.login, { uname: action.uname, pwd: action.pwd });
+        yield put({ 'loginSuccess', result });
+    } catch (err) {
+        yield put({ type: 'loginFailure', message: err })
+    }
+}
+
+// mySaga
+function* mySaga() {
+    yield takeEvery('login_request', fetchUser)
+}
+export default mySaga;
+```
+
+- call: 通过 call 去调用异步函数
+
+`call(userService.login, {uname: 'tom', pwd: '123' })`
+
+第一个参数是 异步函数，第二个参数是传递给异步函数的参数
+
+- put：通过 put 派发一个 reducer 的 action , 此处的 type 就是reducer中的 action.type
+
+*实际上就是触发了 reducer 的 action.type, 然后更新状态*
+
+登录成功：
+`put({ type: 'loginSuccess', result })`
+
+登录失败：
+`put({ type: 'loginFialure', message })`
+
+- takeEvery：事件监听，监听一个action, 当action被触发时，就会调用相应的 work saga
+
+`takeEvery('login_request', fetchUser)`
+
+2. 修改 userReducer.js
+```js
+const initialState = {
+    loading: false,
+    isLogin: false,
+    error: '',
+    userInfo: {}
+}
+export default (state=initialState, action) => {
+    switch(action.type) {
+        case 'requestLogin':
+            return { loading: true, isLogin: false, error: '' };
+        case 'loginSuccess':
+            return { loading: false, isLogin: true, error: '' };
+        case 'loginFailure':
+            return { loading: false,  isLogin: false, error: action.message }
+        default:
+            return state
+    }
+}
+export function login (payload) {
+    // 返回的 action.type 是 mySaga 中`takeEvery()`监听的那个 type, 而不是reducer中的 action.type
+    return { type: 'login_request', payload }
+}
+```
+
+直接返回一个 dispatch 即可（类似 redux 同步dispatch）
+
+
+3. 注册saga `store/index.js`
+
+```js
+// 其他import
+// ...
+
+// 引入 saga 中间件
+import createSagaMiddleware from 'redux-saga';
+// 引入 mySaga
+import mySaga from './sagas'
+
+// 1. 创建 saga 中间件,,执行一下createSagaMiddleware方法
+const sagaMiddleware = createSagaMiddleware();
+
+// 2. 使用 saga 中间件
+const store = createStore(
+    combineReducer({ user }),
+    applyMiddleware(logger, sagaMiddleware), // 因为 thunk 与saga的作用是一样的，所以此处去除了 thunk.
+)
+
+// 3. 运行 saga 的事件监听
+sagaMiddleware.run(mySaga);
+
+export default store;
+```
+
+在使用上: saga 比 thunk 稍微复杂一点
+
+4. 使用状态 RouteSapmle.js
+
+```js
+import { login } from '../store'
+const mapStateToProps = state => state.user
+const mapDispatchToProps = {
+    login
+}
+
+class Login extends Component {
+    render() {
+        const uname = 'tom'
+        const pwd = '123';
+        return (
+            <div>
+                <button onClick={()=>this.props.login({ uname, pwd })}>登录</button>
+            </div>
+        )
+    }
+}
+```
