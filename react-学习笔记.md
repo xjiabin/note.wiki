@@ -1984,3 +1984,16 @@ class Login extends Component {
     }
 }
 ```
+
+## redux-saga 与 redux-thunk 的区别
+1. 一致性
+
+thunk 可以接收 function 的 action ; saga 是纯对象的解决方案。在thunk中，如果是异步行为，需要返回一个函数，而不是对象；saga就不管同步异步都返回对象
+
+2. 功能性
+
+saga 使用 generator 解决异步问题，可以非常容易的使用同步的方式编写异步代码，避免回调地狱的问题，逻辑控制也变得非常清楚；而且 saga 提供了很多有用的帮助方法(api)来帮助我们解决开发中遇到的一些问题，比如节流等等。而 thunk 不具备这些
+
+### thunk 与 saga 的选型
+
+如果项目比较小，复杂性比较低，使用 thunk，反之复杂的大项目使用 saga
